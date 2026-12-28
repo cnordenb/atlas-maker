@@ -1,5 +1,4 @@
 #include <windows.h>
-#include <commdlg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,11 +11,6 @@
 #define OPEN_BUFFER_LEN 65536
 #define PATH_LEN 1024
 #define TEXT_LEN 1024
-
-static void show_error(const wchar_t *text)
-{
-    MessageBoxW(app.hwnd, text, APP_TITLE, MB_ICONERROR | MB_OK);
-}
 
 static int contains(const wchar_t *path)
 {
@@ -45,27 +39,13 @@ static int add_path(wchar_t *path)
     return 0;
 }
 
-static wchar_t *join_path(const wchar_t *dir, const wchar_t *name)
-{
-    size_t dir_len = wcslen(dir);
-    size_t name_len = wcslen(name);
-    size_t slash = dir_len > 0 && dir[dir_len - 1] != L'\\';
-    wchar_t *path = malloc((dir_len + slash + name_len + 1) * sizeof *path);
-
-    if (path == NULL) return NULL;
-    memcpy(path, dir, dir_len * sizeof *path);
-    if (slash) path[dir_len] = L'\\';
-    memcpy(path + dir_len + slash, name, (name_len + 1) * sizeof *path);
-    return path;
-}
-
 static int add_selection(const wchar_t *buffer)
 {
     const wchar_t *name = buffer + wcslen(buffer) + 1;
 
-    if (*name == L'\0') return add_path(join_path(L"", buffer));
+    if (*name == L'\0') return add_path(atlas_file_path(L"", buffer));
     for (; *name != L'\0'; name += wcslen(name) + 1) {
-        if (add_path(join_path(buffer, name)) != 0) return -1;
+        if (add_path(atlas_file_path(buffer, name)) != 0) return -1;
     }
     return 0;
 }
@@ -84,8 +64,10 @@ static int tile_size(int *tile_w, int *tile_h)
     UINT width = (UINT)app.src_w;
 
     if (app.src_w == 0) return -1;
-    if (IsDlgButtonChecked(app.hwnd, ID_RESIZE) == BST_CHECKED) width = GetDlgItemInt(app.hwnd, ID_WIDTH, &ok, FALSE);
-    if (!ok || width < 1 || width > LAYOUT_MAX_DIM) return -1;
+    if (IsDlgButtonChecked(app.hwnd, ID_RESIZE) == BST_CHECKED) {
+        width = GetDlgItemInt(app.hwnd, ID_WIDTH, &ok, FALSE);
+        if (!ok || width < 1 || width > LAYOUT_MAX_DIM) return -1;
+    }
     *tile_w = (int)width;
     *tile_h = layout_scaled_height(app.src_w, app.src_h, *tile_w);
     return 0;
@@ -150,25 +132,14 @@ void inputs_changed(void)
 void on_add(void)
 {
     wchar_t *buffer = calloc(OPEN_BUFFER_LEN, sizeof *buffer);
-    OPENFILENAMEW ofn;
 
     if (buffer == NULL) {
-        show_error(L"Not enough memory.");
+        dialog_error(L"Not enough memory.");
         return;
     }
-    ZeroMemory(&ofn, sizeof ofn);
-    ofn.lStructSize = sizeof ofn;
-    ofn.hwndOwner = app.hwnd;
-    ofn.lpstrFilter = L"PNG images (*.png)\0*.png\0";
-    ofn.lpstrFile = buffer;
-    ofn.nMaxFile = OPEN_BUFFER_LEN;
-    ofn.lpstrTitle = L"Add PNG images";
-    ofn.Flags = OFN_EXPLORER | OFN_ALLOWMULTISELECT | OFN_FILEMUSTEXIST | OFN_HIDEREADONLY;
-    if (GetOpenFileNameW(&ofn)) {
-        if (add_selection(buffer) != 0) show_error(L"Not enough memory: some files were not added.");
+    if (dialog_open_images(buffer, OPEN_BUFFER_LEN)) {
+        if (add_selection(buffer) != 0) dialog_error(L"Not enough memory: some files were not added.");
         inputs_changed();
-    } else if (CommDlgExtendedError() == FNERR_BUFFERTOOSMALL) {
-        show_error(L"Too many files were selected at once. Add them in smaller batches.");
     }
     free(buffer);
 }
@@ -193,9 +164,8 @@ void on_clear(void)
 
 void on_browse(void)
 {
-    wchar_t path[PATH_LEN] = L"atlas.webp";
+    wchar_t path[PATH_LEN] = ATLAS_FILE_NAME;
     wchar_t dir[PATH_LEN] = L"";
-    OPENFILENAMEW ofn;
 
     if (GetWindowTextLengthW(app.output) > 0) {
         GetWindowTextW(app.output, path, PATH_LEN);
@@ -204,17 +174,7 @@ void on_browse(void)
 
         if (len < PATH_LEN) wmemcpy(dir, app.paths[0], len);
     }
-    ZeroMemory(&ofn, sizeof ofn);
-    ofn.lStructSize = sizeof ofn;
-    ofn.hwndOwner = app.hwnd;
-    ofn.lpstrFilter = L"WebP images (*.webp)\0*.webp\0";
-    ofn.lpstrFile = path;
-    ofn.nMaxFile = PATH_LEN;
-    ofn.lpstrInitialDir = dir[0] != L'\0' ? dir : NULL;
-    ofn.lpstrDefExt = L"webp";
-    ofn.lpstrTitle = L"Save atlas as";
-    ofn.Flags = OFN_EXPLORER | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_NOREADONLYRETURN;
-    if (GetSaveFileNameW(&ofn)) {
+    if (dialog_save_atlas(path, PATH_LEN, dir)) {
         SetWindowTextW(app.output, path);
         settings_changed();
     }
@@ -243,6 +203,6 @@ void on_create(void)
         SetWindowTextW(app.status, text);
     } else {
         SetWindowTextW(app.status, L"The atlas was not created.");
-        show_error(err);
+        dialog_error(err);
     }
 }

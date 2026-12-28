@@ -54,3 +54,16 @@
 40. After the atlas is created, the app will show where it was saved.
 41. When the atlas could not be created, the app will say why.
 42. When the atlas could not be created, no output file will be written.
+
+## User interface
+### gui
+43. The gui window will have an "Add PNGs..." button which lets the user import selected PNG files
+44. The gui window will have a textfield listing imported PNG files.
+45. The user will be able to select imported PNG files by left-clicking them in the list.
+46. The gui window will have a "Remove" button which lets the user remove selected PNG files.
+47. The gui window will have a "Clear" button which will remove all imported files.
+48. The gui window will have a checkbox "Resize each image to width" which when ticked will reveal a textfield where the user can input an integer.
+49. The gui window will have a textfield "Output file" with a "Browse..." button which lets the user select output directory.
+50. The gui window will have a "Create atlas" button which lets the user convert imported PNG files to a webp atlas in the selected output directory.
+### cli
+51. The user can use command ```[atlas-maker_path] [input_path] [output_path]``` in the terminal to convert all png images in input path to a webp atlas in output directory.

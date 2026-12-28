@@ -24,11 +24,10 @@ static int better(const Layout *a, const Layout *b)
     return a->cols > b->cols;
 }
 
-int layout_compute(int count, int tile_w, int tile_h, Layout *out)
+static Layout best_layout(int count, int tile_w, int tile_h)
 {
     Layout best = {0, 0, 0, 0, 0, 0};
 
-    if (count < 1 || tile_w < 1 || tile_h < 1 || out == NULL) return -1;
     for (int cols = 1; cols <= count && (long long)cols * tile_w <= LAYOUT_MAX_DIM; cols++) {
         int rows = (count + cols - 1) / cols;
         Layout candidate = {cols, rows, tile_w, tile_h, cols * tile_w, 0};
@@ -37,6 +36,15 @@ int layout_compute(int count, int tile_w, int tile_h, Layout *out)
         candidate.height = rows * tile_h;
         if (best.cols == 0 || better(&candidate, &best)) best = candidate;
     }
+    return best;
+}
+
+int layout_compute(int count, int tile_w, int tile_h, Layout *out)
+{
+    Layout best;
+
+    if (count < 1 || tile_w < 1 || tile_h < 1 || out == NULL) return -1;
+    best = best_layout(count, tile_w, tile_h);
     if (best.cols == 0) return -1;
     *out = best;
     return 0;

@@ -1,5 +1,5 @@
 exempt_folders="documentation/DEVLOG"
-code_pattern='(\.(sh|ya?ml|c|h|rc|manifest)|CMakeLists\.txt)$'
+code_pattern='\.(sh|ya?ml|c|h|rc|manifest)$'
 
 errors=0
 template="${TEMPLATE:-false}"

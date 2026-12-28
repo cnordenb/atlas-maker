@@ -2,10 +2,10 @@
 
 Atlas Maker: A Windows app that packs PNG images of one resolution into a single atlas, saved as lossy WebP at quality 90.
 
-- Stack: C11, built with CMake 3.20 or newer, Ninja and MinGW-w64 GCC; the Win32 API and Windows Imaging Component;
-  libwebp 1.6.0, fetched by CMake; tests run by CTest. Windows only.
-- Run the tests:
-  `cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build && ctest --test-dir build --output-on-failure`
+- Stack: C11, built with MinGW-w64 GCC alone, by the build program `tools/build.c`; the Win32 API and Windows Imaging
+  Component; libwebp 1.6.0, downloaded by the build program, which also runs the tests. Windows only.
+- Run the tests: `gcc -o build.exe tools/build.c && ./build.exe` (Git Bash; in PowerShell, two commands and
+  `.\build.exe`)
 - Check the rules a script can check: `bash .github/scripts/check-rules.sh` (Git Bash on Windows)
 
 ## Read before changing anything
@@ -69,7 +69,7 @@ beside it. Where it and `RULES.md` differ, the rules win: its log is the develop
 
 The tools are not part of the project, and are never copied into it. Run them from clones next to the project's
 folder, from that folder, in Git Bash on Windows: `../crapper/crapper`, `../dryer/dryer`, `../mutator/mutator`. For C,
-give crapper and mutator the `--coverage-command` in crapper's README, under "C coverage". Where a tool is missing or
+give crapper and mutator the commands in `documentation/MAINTAINER.md`, under "Tests". Where a tool is missing or
 does not work for the language, skip it, say so, and name it under "Not done".
 
 All three tools were tried on small projects on 2026-11-10 under Windows 11, and worked for Python, TypeScript,

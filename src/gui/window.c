@@ -44,6 +44,22 @@ static const Control controls[] = {
     {L"BUTTON", L"Create atlas", BUTTON, 0, ID_CREATE, 404, 396, 104, 30, &app.create},
 };
 
+typedef struct {
+    int id;
+    int notice;
+    void (*act)(void);
+} Command;
+
+static const Command commands[] = {
+    {ID_ADD, BN_CLICKED, on_add},
+    {ID_REMOVE, BN_CLICKED, on_remove},
+    {ID_CLEAR, BN_CLICKED, on_clear},
+    {ID_RESIZE, BN_CLICKED, settings_changed},
+    {ID_WIDTH, EN_CHANGE, settings_changed},
+    {ID_BROWSE, BN_CLICKED, on_browse},
+    {ID_CREATE, BN_CLICKED, on_create},
+};
+
 static int dpi = 96;
 
 static int scale(int value)
@@ -69,19 +85,10 @@ static int create_controls(HWND hwnd)
     return 0;
 }
 
-static void on_command(int id, int code)
+static void on_command(int id, int notice)
 {
-    switch (id) {
-    case ID_ADD: on_add(); break;
-    case ID_REMOVE: on_remove(); break;
-    case ID_CLEAR: on_clear(); break;
-    case ID_RESIZE: settings_changed(); break;
-    case ID_WIDTH:
-        if (code == EN_CHANGE) settings_changed();
-        break;
-    case ID_BROWSE: on_browse(); break;
-    case ID_CREATE: on_create(); break;
-    default: break;
+    for (size_t i = 0; i < sizeof commands / sizeof commands[0]; i++) {
+        if (commands[i].id == id && commands[i].notice == notice) commands[i].act();
     }
 }
 
@@ -104,18 +111,30 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
     }
 }
 
-static int start(HINSTANCE instance, int show)
+static int screen_dpi(void)
+{
+    HDC screen = GetDC(NULL);
+    int found;
+
+    if (screen == NULL) return 96;
+    found = GetDeviceCaps(screen, LOGPIXELSY);
+    ReleaseDC(NULL, screen);
+    return found;
+}
+
+static HFONT message_font(void)
+{
+    NONCLIENTMETRICSW metrics = {0};
+
+    metrics.cbSize = sizeof metrics;
+    if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof metrics, &metrics, 0)) return NULL;
+    return CreateFontIndirectW(&metrics.lfMessageFont);
+}
+
+static ATOM register_class(HINSTANCE instance)
 {
     WNDCLASSEXW wc = {0};
-    NONCLIENTMETRICSW metrics = {0};
-    RECT rect = {0, 0, 0, 0};
-    HDC screen = GetDC(NULL);
 
-    dpi = screen != NULL ? GetDeviceCaps(screen, LOGPIXELSY) : 96;
-    if (screen != NULL) ReleaseDC(NULL, screen);
-    metrics.cbSize = sizeof metrics;
-    if (!SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof metrics, &metrics, 0)) return -1;
-    app.font = CreateFontIndirectW(&metrics.lfMessageFont);
     wc.cbSize = sizeof wc;
     wc.lpfnWndProc = window_proc;
     wc.hInstance = instance;
@@ -123,7 +142,17 @@ static int start(HINSTANCE instance, int show)
     wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(IDI_APP));
     wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
     wc.lpszClassName = CLASS_NAME;
-    if (app.font == NULL || !RegisterClassExW(&wc)) return -1;
+    return RegisterClassExW(&wc);
+}
+
+int window_open(int show)
+{
+    HINSTANCE instance = GetModuleHandleW(NULL);
+    RECT rect = {0, 0, 0, 0};
+
+    dpi = screen_dpi();
+    app.font = message_font();
+    if (app.font == NULL || !register_class(instance)) return -1;
     rect.right = scale(CLIENT_W);
     rect.bottom = scale(CLIENT_H);
     AdjustWindowRectEx(&rect, WINDOW_STYLE, FALSE, 0);
@@ -135,23 +164,40 @@ static int start(HINSTANCE instance, int show)
     return 0;
 }
 
-int window_run(HINSTANCE instance, int show)
+void window_close(void)
+{
+    DestroyWindow(app.hwnd);
+    app.hwnd = NULL;
+    UnregisterClassW(CLASS_NAME, GetModuleHandleW(NULL));
+    inputs_free();
+    DeleteObject(app.font);
+    app.font = NULL;
+}
+
+static int message_loop(void)
 {
     MSG msg = {0};
     BOOL got = FALSE;
 
-    if (start(instance, show) != 0) {
-        MessageBoxW(NULL, L"The window could not be created.", APP_TITLE, MB_ICONERROR);
-        if (app.font != NULL) DeleteObject(app.font);
-        return 1;
-    }
     while ((got = GetMessageW(&msg, NULL, 0, 0)) > 0) {
         if (!IsDialogMessageW(app.hwnd, &msg)) {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
     }
-    inputs_free();
-    DeleteObject(app.font);
     return got == 0 ? (int)msg.wParam : 1;
+}
+
+int window_run(int show)
+{
+    int code;
+
+    if (window_open(show) != 0) {
+        window_close();
+        dialog_error(L"The window could not be created.");
+        return 1;
+    }
+    code = message_loop();
+    window_close();
+    return code;
 }

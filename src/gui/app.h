@@ -27,7 +27,14 @@ typedef struct {
 
 extern App app;
 
-int window_run(HINSTANCE instance, int show);
+int gui_run(void);
+int window_open(int show);
+void window_close(void);
+int window_run(int show);
+
+void dialog_error(const wchar_t *text);
+int dialog_open_images(wchar_t *buffer, DWORD len);
+int dialog_save_atlas(wchar_t *path, DWORD len, const wchar_t *dir);
 
 void inputs_changed(void);
 void settings_changed(void);

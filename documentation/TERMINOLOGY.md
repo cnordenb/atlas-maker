@@ -19,4 +19,10 @@ cell - one place of the tile size, holding one image or nothing
 grid - the cells laid out in columns and rows, e.g. 2 x 2 for four images
 atlas - the one picture of the whole grid, with the images drawn in atlas order, left to right and row by row
 output file - the WebP file that the user chooses and the atlas is saved to
+atlas-maker - the one program: it opens the window, or, given two folders, makes an atlas without the window
+input folder - the folder that atlas-maker is given first, whose images are its input list
+output folder - the folder that atlas-maker is given second, where it saves the output file as atlas.webp
+dialog - a box that Windows shows over the window: to pick images, to pick the output file, or to show an error
 fixture - an image in tests/data/ of one known colour, which a test builds an atlas from
+build program - the program build.exe, made from tools/build.c, that compiles the code and runs every test
+object - one code file as the build program compiled it, kept in build and made again only when the file changed

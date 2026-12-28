@@ -22,18 +22,13 @@ jobs:
         run: bash .github/scripts/check-rules.sh
       - name: Show the toolchain
         if: always()
-        run: |
-          gcc --version
-          cmake --version
-          ninja --version
+        run: gcc --version
       - name: Run the tests
         if: always()
         env:
-          CC: gcc
           TEST_COMMAND: >-
-            cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release &&
-            cmake --build build &&
-            ctest --test-dir build --output-on-failure
+            gcc -o build.exe tools/build.c &&
+            ./build.exe
         run: |
           if [ -z "$TEST_COMMAND" ]; then
             echo "::warning::No tests run yet: set TEST_COMMAND in .github/workflows/checks.yml."

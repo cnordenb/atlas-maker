@@ -16,6 +16,20 @@ const wchar_t *atlas_file_name(const wchar_t *path)
     return name;
 }
 
+wchar_t *atlas_file_path(const wchar_t *dir, const wchar_t *name)
+{
+    size_t dir_len = wcslen(dir);
+    size_t name_len = wcslen(name);
+    size_t slash = dir_len > 0 && dir[dir_len - 1] != L'\\';
+    wchar_t *path = malloc((dir_len + slash + name_len + 1) * sizeof *path);
+
+    if (path == NULL) return NULL;
+    memcpy(path, dir, dir_len * sizeof *path);
+    if (slash) path[dir_len] = L'\\';
+    memcpy(path + dir_len + slash, name, (name_len + 1) * sizeof *path);
+    return path;
+}
+
 static int compare_paths(const void *a, const void *b)
 {
     const wchar_t *path_a = *(const wchar_t *const *)a;

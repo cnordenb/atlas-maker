@@ -4,5 +4,6 @@ temp/
 .metrics/
 target/
 learning-materials/
-build/
+/build/
+/build.exe
 images/*.png

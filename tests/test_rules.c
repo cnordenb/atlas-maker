@@ -12,8 +12,14 @@
 typedef int (*LineCheck)(const char *line, int *state);
 
 static const wchar_t *root;
-static const wchar_t *const code_folders[] = {L"src/core", L"src/gui", L"res", L"tests"};
+static const wchar_t *const code_folders[] = {L"src", L"src/core", L"src/gui", L"src/cli",
+                                              L"res", L"tests", L"tools"};
 static const wchar_t *const code_endings[] = {L".c", L".h", L".rc", L".manifest"};
+
+static int starts_comment(const char *p)
+{
+    return strncmp(p, "/*", 2) == 0 || strncmp(p, "//", 2) == 0 || strncmp(p, "<!--", 4) == 0;
+}
 
 static int has_comment(const char *line, int *state)
 {
@@ -26,17 +32,11 @@ static int has_comment(const char *line, int *state)
             else if (*p == quote) quote = 0;
         } else if (*p == '"' || *p == '\'') {
             quote = *p;
-        } else if (strncmp(p, "/*", 2) == 0 || strncmp(p, "//", 2) == 0 || strncmp(p, "<!--", 4) == 0) {
+        } else if (starts_comment(p)) {
             return 1;
         }
     }
     return 0;
-}
-
-static int starts_with_hash(const char *line, int *state)
-{
-    (void)state;
-    return line[strspn(line, " \t")] == '#';
 }
 
 static int ends_long_function(const char *line, int *lines)
@@ -102,17 +102,9 @@ static int code_breaks(LineCheck breaks)
     return found;
 }
 
-static int build_file_breaks(LineCheck breaks)
-{
-    wchar_t path[PATH_LEN];
-
-    swprintf(path, PATH_LEN, L"%ls/CMakeLists.txt", root);
-    return file_breaks(path, breaks);
-}
-
 static int code_has_no_comments(void)
 {
-    return !code_breaks(has_comment) && !build_file_breaks(starts_with_hash);
+    return !code_breaks(has_comment);
 }
 
 static int no_function_is_too_long(void)

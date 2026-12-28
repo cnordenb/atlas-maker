@@ -38,18 +38,22 @@ static HRESULT open_frame(const wchar_t *path, IWICBitmapFrameDecode **frame)
     return hr;
 }
 
-static HRESULT frame_size(IWICBitmapFrameDecode *frame, int *width, int *height)
+static int usable_size(UINT w, UINT h)
+{
+    return w > 0 && h > 0 && w <= INT_MAX && h <= INT_MAX;
+}
+
+static HRESULT source_size(IWICBitmapSource *src, int *width, int *height)
 {
     UINT w = 0;
     UINT h = 0;
-    HRESULT hr = IWICBitmapFrameDecode_GetSize(frame, &w, &h);
+    HRESULT hr = IWICBitmapSource_GetSize(src, &w, &h);
 
-    if (SUCCEEDED(hr) && (w == 0 || h == 0 || w > INT_MAX || h > INT_MAX)) hr = E_FAIL;
-    if (SUCCEEDED(hr)) {
-        *width = (int)w;
-        *height = (int)h;
-    }
-    return hr;
+    if (FAILED(hr)) return hr;
+    if (!usable_size(w, h)) return E_FAIL;
+    *width = (int)w;
+    *height = (int)h;
+    return S_OK;
 }
 
 int image_probe(const wchar_t *path, int *width, int *height)
@@ -58,7 +62,7 @@ int image_probe(const wchar_t *path, int *width, int *height)
     HRESULT hr = open_frame(path, &frame);
 
     if (SUCCEEDED(hr)) {
-        hr = frame_size(frame, width, height);
+        hr = source_size((IWICBitmapSource *)frame, width, height);
         IWICBitmapFrameDecode_Release(frame);
     }
     return SUCCEEDED(hr) ? IMAGE_OK : IMAGE_ERR_READ;
@@ -117,23 +121,36 @@ static HRESULT copy_pixels(IWICBitmapSource *src, int width, int height, Image *
     return S_OK;
 }
 
+static HRESULT fit(IWICBitmapSource **src, int width, int height)
+{
+    int src_w = 0;
+    int src_h = 0;
+    HRESULT hr = source_size(*src, &src_w, &src_h);
+
+    if (FAILED(hr) || (src_w == width && src_h == height)) return hr;
+    hr = convert(src, &GUID_WICPixelFormat32bppPBGRA);
+    if (FAILED(hr)) return hr;
+    return scale(src, width, height);
+}
+
+static HRESULT read_pixels(IWICBitmapSource **src, int width, int height, Image *out)
+{
+    HRESULT hr = fit(src, width, height);
+
+    if (SUCCEEDED(hr)) hr = convert(src, &GUID_WICPixelFormat32bppRGBA);
+    if (SUCCEEDED(hr)) hr = copy_pixels(*src, width, height, out);
+    return hr;
+}
+
 int image_load(const wchar_t *path, int width, int height, Image *out)
 {
     IWICBitmapFrameDecode *frame = NULL;
     IWICBitmapSource *src;
-    int src_w = 0;
-    int src_h = 0;
     HRESULT hr = open_frame(path, &frame);
 
     if (FAILED(hr)) return IMAGE_ERR_READ;
     src = (IWICBitmapSource *)frame;
-    hr = frame_size(frame, &src_w, &src_h);
-    if (SUCCEEDED(hr) && (src_w != width || src_h != height)) {
-        hr = convert(&src, &GUID_WICPixelFormat32bppPBGRA);
-        if (SUCCEEDED(hr)) hr = scale(&src, width, height);
-    }
-    if (SUCCEEDED(hr)) hr = convert(&src, &GUID_WICPixelFormat32bppRGBA);
-    if (SUCCEEDED(hr)) hr = copy_pixels(src, width, height, out);
+    hr = read_pixels(&src, width, height, out);
     IWICBitmapSource_Release(src);
     return SUCCEEDED(hr) ? IMAGE_OK : IMAGE_ERR_READ;
 }
@@ -144,17 +161,24 @@ void image_free(Image *img)
     img->rgba = NULL;
 }
 
+static BOOL write_all(HANDLE file, const void *data, size_t size)
+{
+    DWORD written = 0;
+
+    return size <= MAXDWORD && WriteFile(file, data, (DWORD)size, &written, NULL) && written == size;
+}
+
 static int write_file(const wchar_t *path, const void *data, size_t size)
 {
     HANDLE file = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    DWORD written = 0;
     BOOL ok;
 
     if (file == INVALID_HANDLE_VALUE) return IMAGE_ERR_WRITE;
-    ok = size <= MAXDWORD && WriteFile(file, data, (DWORD)size, &written, NULL) && written == size;
+    ok = write_all(file, data, size);
     if (!CloseHandle(file)) ok = FALSE;
-    if (!ok) DeleteFileW(path);
-    return ok ? IMAGE_OK : IMAGE_ERR_WRITE;
+    if (ok) return IMAGE_OK;
+    DeleteFileW(path);
+    return IMAGE_ERR_WRITE;
 }
 
 int image_save_webp(const Image *img, float quality, const wchar_t *path)
